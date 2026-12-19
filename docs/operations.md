@@ -45,6 +45,13 @@ redirection. Redirected through `cmd.exe`, the C runtime fully buffers stderr an
 the file stays at zero bytes until the process exits, which would defeat both the
 `FAILED` diagnostic and the `logs` action.
 
+Each launch sets the previous non-empty log aside under `D:\llm\logs\`, named
+`llm-err-<profile>-<date of its last write>.log`, so the history of calls
+survives a restart. Nothing prunes that folder.
+
+Every profile also starts with `--metrics`: `GET /metrics` returns Prometheus
+counters (requests, tokens processed) without reading the log.
+
 ## Proving what is loaded
 
 `status` reports what the script *tracks*. `/props` reports what actually holds

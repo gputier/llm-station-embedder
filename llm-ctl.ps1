@@ -177,6 +177,16 @@ function Start-LLM($name, $modelArgs) {
 
   $outLog = "$RootDir\llm-out-$name.log"
   $errLog = "$RootDir\llm-err-$name.log"
+  # The previous run's log is set aside, dated, instead of being wiped: it is
+  # the only record of who called the server and how often. On 2026-12-19 the
+  # question "is this server still used?" could only be answered back to the
+  # last restart, because every launch cleared it.
+  $archiveDir = "$RootDir\logs"
+  if ((Test-Path $errLog) -and (Get-Item $errLog).Length -gt 0) {
+    New-Item -ItemType Directory -Force -Path $archiveDir | Out-Null
+    $stamp = (Get-Item $errLog).LastWriteTime.ToString('yyyyMMdd-HHmmss')
+    Move-Item $errLog (Join-Path $archiveDir "llm-err-$name-$stamp.log") -Force
+  }
   Clear-Content $outLog -ErrorAction SilentlyContinue
   Clear-Content $errLog -ErrorAction SilentlyContinue
 
@@ -186,7 +196,10 @@ function Start-LLM($name, $modelArgs) {
   # process exits, which defeats both the FAILED diagnostic below and the
   # 'logs' action. --log-file is flushed by the process itself and stays
   # readable while it runs.
-  $fullArgs = $modelArgs + @('--log-file', $errLog)
+  #
+  # --metrics exposes Prometheus counters on /metrics (requests, tokens
+  # processed) so usage can be read without parsing the log.
+  $fullArgs = $modelArgs + @('--log-file', $errLog, '--metrics')
   $quoted = ($fullArgs | ForEach-Object { Quote $_ }) -join ' '
 
   # No `set` inside the cmd line, and this is not a style choice. cmd /c strips
